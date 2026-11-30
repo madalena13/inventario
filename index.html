@@ -47,6 +47,7 @@
   .who { font-size:.9rem; }
   #app-msg:empty, #add-msg:empty, #auth-msg:empty { display:none; }
   .pw { position:relative; }
+  .linkbtn { background:none; border:0; padding:0; color:var(--accent); cursor:pointer; font:inherit; font-size:.9rem; text-decoration:underline; }
   .pw input { padding-right:90px; }
   .eye { position:absolute; right:6px; top:50%; transform:translateY(-50%); padding:6px 10px; border:1px solid var(--line); background:#fff; border-radius:6px; cursor:pointer; font:inherit; font-size:.8rem; color:var(--muted); }
 </style>
@@ -77,6 +78,7 @@
         <button class="eye" type="button" data-target="l-pass">Mostrar</button>
       </div>
       <button class="primary" type="submit">Entrar</button>
+      <p><button id="forgot" class="linkbtn" type="button">Esqueci a palavra-passe</button></p>
     </form>
 
     <form id="form-signup" autocomplete="on" hidden>
@@ -88,6 +90,15 @@
         <button class="eye" type="button" data-target="s-pass">Mostrar</button>
       </div>
       <button class="primary" type="submit">Criar conta</button>
+    </form>
+
+    <form id="form-newpass" autocomplete="off" hidden>
+      <label for="n-pass">Nova palavra-passe (mínimo 6 caracteres)</label>
+      <div class="pw">
+        <input id="n-pass" type="password" required minlength="6" autocomplete="new-password">
+        <button class="eye" type="button" data-target="n-pass">Mostrar</button>
+      </div>
+      <button class="primary" type="submit">Guardar nova palavra-passe</button>
     </form>
 
     <div id="auth-msg" class="msg" role="status"></div>
@@ -161,6 +172,7 @@
     "sb_publishable_osHd6xlbD4wCTqLnI1AgZQ_h9nqQKpM"
   );
   var MAX_RANGE = 1000;
+  var SITE_URL = "https://madalena13.github.io/inventario/";
   var me = null, role = null, allItems = [];
 
   function $(id) { return document.getElementById(id); }
@@ -211,7 +223,7 @@
   $("form-signup").addEventListener("submit", async function (e) {
     e.preventDefault();
     say("auth-msg", "A criar conta...");
-    var r = await sb.auth.signUp({ email: $("s-email").value.trim(), password: $("s-pass").value });
+    var r = await sb.auth.signUp({ email: $("s-email").value.trim(), password: $("s-pass").value, options: { emailRedirectTo: SITE_URL } });
     if (r.error) { say("auth-msg", traduzir(r.error.message), true); return; }
     if (!r.data.session) say("auth-msg", "Conta criada. Confirme o email e depois faça login.");
   });
@@ -259,8 +271,49 @@
   }
 
   // Deferido para evitar chamadas ao Supabase dentro do callback de auth
+  var recovering = false;
+
+  function showNewPass() {
+    $("auth-view").hidden = false;
+    $("app").hidden = true;
+    $("user-bar").hidden = true;
+    $("auth-tab-login").parentNode.hidden = true;
+    $("form-login").hidden = true;
+    $("form-signup").hidden = true;
+    $("form-newpass").hidden = false;
+    say("auth-msg", "Escolha uma palavra-passe nova para a sua conta.");
+  }
+
+  $("forgot").onclick = async function () {
+    var email = $("l-email").value.trim();
+    if (!email) { say("auth-msg", "Escreva primeiro o seu email no campo de cima.", true); return; }
+    say("auth-msg", "A enviar email...");
+    var r = await sb.auth.resetPasswordForEmail(email, { redirectTo: SITE_URL });
+    if (r.error) say("auth-msg", traduzir(r.error.message), true);
+    else say("auth-msg", "Se o email estiver registado, vai receber um link para repor a palavra-passe.");
+  };
+
+  $("form-newpass").addEventListener("submit", async function (e) {
+    e.preventDefault();
+    var r = await sb.auth.updateUser({ password: $("n-pass").value });
+    if (r.error) { say("auth-msg", traduzir(r.error.message), true); return; }
+    recovering = false;
+    $("n-pass").value = "";
+    $("form-newpass").hidden = true;
+    $("form-login").hidden = false;
+    $("auth-tab-login").parentNode.hidden = false;
+    var s = await sb.auth.getSession();
+    handleSession(s.data.session);
+    say("auth-msg", "Palavra-passe alterada com sucesso.");
+  });
+
   sb.auth.onAuthStateChange(function (event, session) {
-    setTimeout(function () { handleSession(session); }, 0);
+    if (event === "PASSWORD_RECOVERY") {
+      recovering = true;
+      setTimeout(showNewPass, 0);
+      return;
+    }
+    setTimeout(function () { if (!recovering) handleSession(session); }, 0);
   });
 
   // ---------- Separadores ----------
