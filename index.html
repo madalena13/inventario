@@ -46,6 +46,9 @@
   #l-filter { margin-bottom:8px; }
   .who { font-size:.9rem; }
   #app-msg:empty, #add-msg:empty, #auth-msg:empty { display:none; }
+  .pw { position:relative; }
+  .pw input { padding-right:90px; }
+  .eye { position:absolute; right:6px; top:50%; transform:translateY(-50%); padding:6px 10px; border:1px solid var(--line); background:#fff; border-radius:6px; cursor:pointer; font:inherit; font-size:.8rem; color:var(--muted); }
 </style>
 </head>
 <body>
@@ -69,7 +72,10 @@
       <label for="l-email">Email</label>
       <input id="l-email" type="email" required autocomplete="email">
       <label for="l-pass">Palavra-passe</label>
-      <input id="l-pass" type="password" required autocomplete="current-password">
+      <div class="pw">
+        <input id="l-pass" type="password" required autocomplete="current-password">
+        <button class="eye" type="button" data-target="l-pass">Mostrar</button>
+      </div>
       <button class="primary" type="submit">Entrar</button>
     </form>
 
@@ -77,7 +83,10 @@
       <label for="s-email">Email</label>
       <input id="s-email" type="email" required autocomplete="email">
       <label for="s-pass">Palavra-passe (mínimo 6 caracteres)</label>
-      <input id="s-pass" type="password" required minlength="6" autocomplete="new-password">
+      <div class="pw">
+        <input id="s-pass" type="password" required minlength="6" autocomplete="new-password">
+        <button class="eye" type="button" data-target="s-pass">Mostrar</button>
+      </div>
       <button class="primary" type="submit">Criar conta</button>
     </form>
 
@@ -205,6 +214,15 @@
     var r = await sb.auth.signUp({ email: $("s-email").value.trim(), password: $("s-pass").value });
     if (r.error) { say("auth-msg", traduzir(r.error.message), true); return; }
     if (!r.data.session) say("auth-msg", "Conta criada. Confirme o email e depois faça login.");
+  });
+
+  document.querySelectorAll(".eye").forEach(function (b) {
+    b.onclick = function () {
+      var inp = $(b.getAttribute("data-target"));
+      var mostrar = inp.type === "password";
+      inp.type = mostrar ? "text" : "password";
+      b.textContent = mostrar ? "Ocultar" : "Mostrar";
+    };
   });
 
   $("logout").onclick = function () { sb.auth.signOut(); };
